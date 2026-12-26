@@ -63,6 +63,8 @@ To add a provider, write one class that implements `PaymentProvider`. `ProviderR
 
 ## Where this differs from the design documents
 
+The design documents are in a private repository. Paths such as `docs/...` in the code refer to them.
+
 - **Quarkus** instead of NestJS and Prisma. Each NestJS module is a package under `com.sovereigngate`.
 - **Merchant lookup:** the design uses `client_id` from the token, but AuthHub access tokens do not contain it. The
   merchant comes from the user's membership, and users in several merchants are refused. Only `MerchantAccess` changes
