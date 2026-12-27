@@ -44,13 +44,18 @@ public class Payment {
     @Enumerated(EnumType.STRING)
     private PaymentStatus status;
 
+    /** When the reconciliation job should next ask the provider. Null once the status is final. */
+    private Instant nextVerifyAt;
+
+    private int verifyAttempts;
+
     @CreationTimestamp
     private Instant createdAt;
 
     @UpdateTimestamp
     private Instant updatedAt;
 
-    public Payment(UUID id, UUID merchantId, UUID providerConnectionId, NewPayment details) {
+    public Payment(UUID id, UUID merchantId, UUID providerConnectionId, NewPayment details, Instant firstCheckAt) {
         this.id = id;
         this.merchantId = merchantId;
         this.providerConnectionId = providerConnectionId;
@@ -59,6 +64,7 @@ public class Payment {
         this.currency = details.currency();
         this.reference = details.reference();
         this.status = PaymentStatus.PENDING;
+        this.nextVerifyAt = firstCheckAt;
     }
 
     boolean isPending() {
@@ -70,12 +76,27 @@ public class Payment {
         if (!isPending()) {
             throw new IllegalStateException("Payment " + id + " is already " + status);
         }
-        providerReference = result.providerReference();
+        // A later answer without a reference must not erase the one an earlier answer gave
+        if (result.providerReference() != null) {
+            providerReference = result.providerReference();
+        }
         status = switch (result.outcome()) {
             case PENDING -> PaymentStatus.PENDING;
             case SUCCESS -> PaymentStatus.SUCCESS;
             case FAILED -> PaymentStatus.FAILED;
         };
+        if (!isPending()) {
+            nextVerifyAt = null;
+        }
+    }
+
+    /** Counts a check by the reconciliation job that left the payment pending, and sets the next one. */
+    void recordCheck(Instant nextCheckAt) {
+        if (!isPending()) {
+            throw new IllegalStateException("Payment " + id + " is already " + status);
+        }
+        verifyAttempts++;
+        nextVerifyAt = nextCheckAt;
     }
 
     @Override

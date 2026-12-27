@@ -37,4 +37,11 @@ public class PaymentResource {
     public PaymentResponse get(String id) {
         return payments.get(id);
     }
+
+    /** Asks the provider for the latest status. Safe to repeat, so it needs no Idempotency-Key. */
+    @POST
+    @Path("/{id}/verify")
+    public PaymentResponse verify(String id) {
+        return payments.verify(id);
+    }
 }

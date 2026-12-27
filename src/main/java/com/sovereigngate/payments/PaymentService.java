@@ -9,6 +9,7 @@ import com.sovereigngate.providers.ProviderPaymentRequest;
 import com.sovereigngate.providers.ProviderRegistry;
 import com.sovereigngate.providers.ProviderResult;
 import com.sovereigngate.providers.ProviderUnavailableException;
+import com.sovereigngate.providers.ProviderVerifyRequest;
 import com.sovereigngate.shared.error.ApiException;
 import com.sovereigngate.shared.error.ErrorCode;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -51,6 +52,29 @@ public class PaymentService {
     public PaymentResponse get(String publicId) {
         MerchantContext caller = merchantAccess.require(Permission.PAYMENTS_READ);
         return PaymentResponse.from(store.getOwned(caller.merchantId(), PaymentId.parse(publicId)));
+    }
+
+    /**
+     * Asks the provider for the latest status of a pending payment and saves it. A payment with a final status is
+     * returned as it is, without calling the provider. Unlike {@link #create}, a failed payment is a normal answer
+     * here, because the request itself worked.
+     */
+    public PaymentResponse verify(String publicId) {
+        MerchantContext caller = merchantAccess.require(Permission.PAYMENTS_READ);
+        Payment payment = store.getOwned(caller.merchantId(), PaymentId.parse(publicId));
+        if (!payment.isPending()) {
+            return PaymentResponse.from(payment);
+        }
+        PaymentProvider provider = providers.get(payment.getProvider());
+        ProviderResult result;
+        try {
+            result = provider.verify(new ProviderVerifyRequest(payment.getId(), payment.getProviderReference()));
+        } catch (ProviderUnavailableException noAnswer) {
+            LOG.warnf(noAnswer, "No clear answer from %s when verifying payment %s", provider.type(), payment.getId());
+            throw new ApiException(
+                    ErrorCode.PROVIDER_UNAVAILABLE, "The provider did not answer. The payment is still pending");
+        }
+        return PaymentResponse.from(store.applyVerification(payment.getMerchantId(), payment.getId(), result, false));
     }
 
     private Payment collect(Payment payment, PaymentProvider provider, NewPayment details) {
