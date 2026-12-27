@@ -1,17 +1,17 @@
 # Progress
 
-Last updated: 2026-12-26 21:00
+Last updated: 2026-12-27
 
 ## Now
-Backend scaffold finished: create and get payment work with the sandbox provider. On GitHub, branch `main`.
+Verify endpoint and the job that settles pending payments, on branch `feat/verify-pending-payments`.
 
 ## Next
-1. Verify endpoint and a job that settles pending payments.
-2. Merchant onboarding and encrypted provider credentials (AES-256-GCM).
-3. MTN MoMo sandbox provider.
-4. Refunds, then webhook delivery.
+1. Merchant onboarding and encrypted provider credentials (AES-256-GCM).
+2. MTN MoMo sandbox provider, with initiate and verify.
+3. Refunds, then webhook delivery.
 
 ## Done recently
+- 2026-12-27: `POST /v1/payments/{id}/verify` and `PendingPaymentReconciler`, with backoff and a stop after 20 checks.
 - 2026-12-26: full schema; `POST /v1/payments` and `GET /v1/payments/{id}` with idempotency, roles, ledger and audit; 20 tests pass.
 
 ## Open questions / blockers

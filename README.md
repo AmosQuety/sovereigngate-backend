@@ -29,7 +29,10 @@ curl -X POST localhost:4000/v1/payments \
 |---|---|
 | 256700000001 | Success |
 | 256700000002 | Rejected by the provider |
-| 256700000003 | Provider times out; the payment stays pending |
+| 256700000003 | Provider times out; the payment stays pending, and a check later finds it paid |
+| 256700000004 | Pending; a check later finds it paid |
+| 256700000005 | Pending; a check later finds the customer declined |
+| 256700000006 | Pending; every check also gets no answer |
 | Any other | Pending |
 
 - API browser: http://localhost:4000/q/swagger-ui
@@ -58,6 +61,17 @@ have paid. Repeating a request with the same `Idempotency-Key` returns the first
 again.
 
 The database itself refuses changes to `ledger_entries`, `payment_events` and `audit_logs`.
+
+## How a pending payment is settled
+
+- `POST /v1/payments/{id}/verify` asks the provider now and returns the payment with its latest status. Any role that
+  can read payments may ask. A payment that is already final is returned without calling the provider. If the provider
+  does not answer, the reply is `503 PROVIDER_UNAVAILABLE` and nothing changes.
+- `PendingPaymentReconciler` runs every 30 seconds and checks the pending payments that are due: the first check one
+  minute after creation, then 2, 4, 8 minutes and so on, up to one hour apart. After 20 checks it stops and logs the
+  payment for a person to look at. It never marks a payment failed on its own.
+- Several servers can run the job at once: each takes its batch with `FOR UPDATE SKIP LOCKED`.
+- The timings are in `VerificationSettings`, under `sovereigngate.verification` in `application.properties`.
 
 To add a provider, write one class that implements `PaymentProvider`. `ProviderRegistry` finds it.
 
